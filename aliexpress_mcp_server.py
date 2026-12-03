@@ -253,14 +253,17 @@ def _walk_find(obj: Any, match_keys: set) -> Any:
 
 # Prefix form ("€ 4,79", "$9.76") or EU suffix form ("4,79€", decimals required).
 PRICE_RE = re.compile(
-    r"(?:C\$|CA\$|US\$|\$|€|CAD|USD|EUR)\s*(\d[\d.,]*)|(\d[\d.,]*[.,]\d{2})\s?(?:€|EUR)"
+    r"(?:C\$|CA\$|US\$|\$|€|CAD|USD|EUR)\s*(\d{1,3}(?:[\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d[\d.,]*)"
+    r"|(\d[\d.,]*[.,]\d{2})\s?(?:€|EUR)"
 )
 ITEM_ID_RE = re.compile(r"/item/(\d+)\.html")
 
 
 def _to_float(num: str) -> Optional[float]:
     """Parse '1,234.56' (US) or '1.234,56' / '4,79' (EU) into a float."""
-    num = num.rstrip(".,")
+    num = re.sub(r"[\u00a0\u202f ]", "", num).rstrip(".,")
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", num):  # "1.234" = 1234 in EU style
+        num = num.replace(".", "")
     if re.search(r",\d{1,2}$", num):  # comma is the decimal separator
         num = num.replace(".", "").replace(",", ".")
     else:
@@ -444,7 +447,7 @@ def parse_search_results(html: str) -> list[dict]:
         sold_count = sold_match.group(0) if sold_match else None
 
         rating = None
-        rmatch = re.search(r"\b([0-4]\.\d|5\.0)\b", card_text)
+        rmatch = re.search(r"\b([0-4]\.\d|5\.0)\b", card_text.replace(title, " ", 1))
         if rmatch:
             try:
                 rating = float(rmatch.group(1))
