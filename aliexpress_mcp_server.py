@@ -704,7 +704,7 @@ def search_products(
             if min_rating > 0:
                 filters.append(f"rating ≥ {min_rating}")
             if max_price > 0:
-                filters.append(f"price ≤ ${max_price:.2f}")
+                filters.append(f"price ≤ {max_price:.2f} {CURRENCY}")
             suffix = f" with {', '.join(filters)}" if filters else ""
             return f"No products found for '{query}'{suffix}."
 
@@ -1345,7 +1345,7 @@ def view_cart() -> str:
     for it in items:
         line = f"- {it['title']}"
         if it.get("price") is not None:
-            line += f" — ${it['price']:.2f} {it.get('currency') or currency}"
+            line += f" — {it['price']:.2f} {it.get('currency') or currency}"
         if it.get("original_price") and it["original_price"] > (it.get("price") or 0):
             line += f" (was {it['original_price']:.2f})"
         qty = it.get("quantity") or 1
@@ -1357,7 +1357,7 @@ def view_cart() -> str:
         if it.get("sku_info"):
             line += f"\n  variant: {it['sku_info']}"
         if it.get("shipping_cost") is not None:
-            ship_str = "Free" if it["shipping_cost"] == 0 else f"${it['shipping_cost']:.2f}"
+            ship_str = "Free" if it["shipping_cost"] == 0 else f"{it['shipping_cost']:.2f}"
             line += f"\n  shipping: {ship_str}"
         if it.get("delivery_date"):
             line += f"\n  delivery: {it['delivery_date']}"
@@ -1370,11 +1370,11 @@ def view_cart() -> str:
     if cart.get("subtotal") is not None or cart.get("shipping_fee") is not None or cart.get("total") is not None:
         lines.append("")
         if cart.get("subtotal") is not None:
-            lines.append(f"Subtotal: ${cart['subtotal']:.2f} {currency}")
+            lines.append(f"Subtotal: {cart['subtotal']:.2f} {currency}")
         if cart.get("shipping_fee") is not None:
-            lines.append(f"Shipping: ${cart['shipping_fee']:.2f} {currency}")
+            lines.append(f"Shipping: {cart['shipping_fee']:.2f} {currency}")
         if cart.get("total") is not None:
-            lines.append(f"Estimated total: ${cart['total']:.2f} {currency}")
+            lines.append(f"Estimated total: {cart['total']:.2f} {currency}")
 
     return "\n".join(lines)
 
