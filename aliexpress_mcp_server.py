@@ -2,7 +2,7 @@
 """
 AliExpress MCP Server
 
-Search AliExpress, pull clean product details, check shipping to Canada,
+Search AliExpress, pull clean product details, check shipping to Germany (Munich),
 and peek at the current cart — all read-only.
 
 Auth: Session cookies from MCP Auth Bridge extension at
@@ -29,8 +29,11 @@ CREDENTIALS_PATH = Path(
     os.environ.get("ALIEXPRESS_CREDENTIALS", "~/.mcp-credentials/aliexpress.json")
 ).expanduser()
 
-COUNTRY = os.environ.get("ALIEXPRESS_COUNTRY", "CA")
-CURRENCY = os.environ.get("ALIEXPRESS_CURRENCY", "CAD")
+COUNTRY = os.environ.get("ALIEXPRESS_COUNTRY", "DE")
+CURRENCY = os.environ.get("ALIEXPRESS_CURRENCY", "EUR")
+CITY = os.environ.get("ALIEXPRESS_CITY", "Munich")
+PROVINCE = os.environ.get("ALIEXPRESS_PROVINCE", "Bayern")
+ACCEPT_LANGUAGE = f"en-{COUNTRY},en;q=0.9"
 
 BASE_URL = "https://www.aliexpress.com"
 USER_AGENT = (
@@ -65,12 +68,17 @@ def get_client(require_auth: bool = False, referer: str = BASE_URL) -> httpx.Cli
             "log in, and click 'Save AliExpress' in the MCP Auth Bridge extension."
         )
 
-    cookie_str = "; ".join(f"{k}={v}" for k, v in cookies.items()) if cookies else ""
+    # Pin ship-to country/currency, overriding whatever the browser session had.
+    cookies["aep_usuc_f"] = (
+        f"site=glo&province={quote(PROVINCE)}&city={quote(CITY)}"
+        f"&c_tp={CURRENCY}&region={COUNTRY}&b_locale=en_US"
+    )
+    cookie_str = "; ".join(f"{k}={v}" for k, v in cookies.items())
 
     headers = {
         "User-Agent": USER_AGENT,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "en-CA,en;q=0.9",
+        "Accept-Language": ACCEPT_LANGUAGE,
         "Accept-Encoding": "gzip, deflate, br",
         "Referer": referer,
         "Upgrade-Insecure-Requests": "1",
@@ -183,7 +191,7 @@ def mtop_call(
     headers = {
         "User-Agent": USER_AGENT,
         "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-CA,en;q=0.9",
+        "Accept-Language": ACCEPT_LANGUAGE,
         "Referer": referer or f"{BASE_URL}/",
         "Origin": BASE_URL,
         "Cookie": cookie_str,
@@ -243,8 +251,23 @@ def _walk_find(obj: Any, match_keys: set) -> Any:
 
 # ─── Parsing Helpers ────────────────────────────────────────────────────────
 
-PRICE_RE = re.compile(r"(?:C\$|CA\$|US\$|\$|CAD|USD)\s*([\d,]+\.\d{2}|[\d,]+)")
+# Prefix form ("€ 4,79", "$9.76") or EU suffix form ("4,79€", decimals required).
+PRICE_RE = re.compile(
+    r"(?:C\$|CA\$|US\$|\$|€|CAD|USD|EUR)\s*(\d[\d.,]*)|(\d[\d.,]*[.,]\d{2})\s?(?:€|EUR)"
+)
 ITEM_ID_RE = re.compile(r"/item/(\d+)\.html")
+
+
+def _to_float(num: str) -> Optional[float]:
+    """Parse '1,234.56' (US) or '1.234,56' / '4,79' (EU) into a float."""
+    if re.search(r",\d{1,2}$", num):  # comma is the decimal separator
+        num = num.replace(".", "").replace(",", ".")
+    else:
+        num = num.replace(",", "")
+    try:
+        return float(num)
+    except ValueError:
+        return None
 
 
 def parse_price(text: str) -> Optional[float]:
@@ -253,18 +276,10 @@ def parse_price(text: str) -> Optional[float]:
         return None
     m = PRICE_RE.search(text)
     if m:
-        try:
-            return float(m.group(1).replace(",", ""))
-        except ValueError:
-            return None
-    # Fallback: bare number
-    m = re.search(r"([\d,]+\.\d{2})", text)
-    if m:
-        try:
-            return float(m.group(1).replace(",", ""))
-        except ValueError:
-            return None
-    return None
+        return _to_float(m.group(1) or m.group(2))
+    # Fallback: bare number with two decimals
+    m = re.search(r"(\d[\d.,]*[.,]\d{2})\b", text)
+    return _to_float(m.group(1)) if m else None
 
 
 def _extract_embedded_json(html: str, var_names: list[str]) -> Optional[dict]:
@@ -415,13 +430,9 @@ def parse_search_results(html: str) -> list[dict]:
         card_text = card.get_text(" ", strip=True)
         sale_price = parse_price(card_text)
 
-        # Try to find a second (higher) price for original
+        # shortcut: card text has no reliable strike-through price (rating/coupon
+        # numbers look like prices), so original_price is left empty here.
         original_price = None
-        all_prices = [parse_price(t) for t in re.findall(r"[A-Z]{0,2}\$?\s*[\d,]+\.\d{2}", card_text)]
-        all_prices = [p for p in all_prices if p is not None]
-        if len(all_prices) >= 2:
-            sale_price = min(all_prices)
-            original_price = max(all_prices)
 
         discount_pct = None
         dm = re.search(r"-?(\d{1,2})%", card_text)
@@ -646,7 +657,7 @@ def search_products(
     Args:
         query: Search term (e.g., "groudon plush", "usb c cable")
         min_rating: Minimum rating (0-5, e.g., 4.5). 0 disables filter.
-        max_price: Maximum price in CAD. 0 disables filter.
+        max_price: Maximum price in the configured currency (EUR by default). 0 disables filter.
         sort_by: One of "best_match", "orders", "price_asc", "price_desc"
     """
     # AliExpress URL slug pattern
@@ -691,7 +702,7 @@ def search_products(
         for p in products[:25]:
             line = f"- {p['title']}"
             if p["price"] is not None:
-                line += f" — ${p['price']:.2f} {CURRENCY}"
+                line += f" — {p['price']:.2f} {CURRENCY}"
             if p["original_price"] is not None and p["original_price"] > (p["price"] or 0):
                 line += f" (was ${p['original_price']:.2f})"
             if p["discount_pct"]:
@@ -988,9 +999,9 @@ def get_product_details(item_id: str = "", url: str = "") -> str:
     if d.get("price") is not None:
         if d.get("price_range"):
             lo, hi = d["price_range"]
-            line = f"Price: ${lo:.2f}–${hi:.2f} {CURRENCY}"
+            line = f"Price: {lo:.2f}–{hi:.2f} {CURRENCY}"
         else:
-            line = f"Price: ${d['price']:.2f} {CURRENCY}"
+            line = f"Price: {d['price']:.2f} {CURRENCY}"
         if d.get("original_price") and d["original_price"] > d["price"]:
             line += f" (was ${d['original_price']:.2f}"
             if d.get("discount_pct"):
@@ -1014,7 +1025,7 @@ def get_product_details(item_id: str = "", url: str = "") -> str:
         if d.get("store_url"):
             lines.append(f"Store: {d['store_url']}")
     if d.get("shipping_cost") is not None:
-        ship_line = "Shipping: " + ("Free" if d["shipping_cost"] == 0 else f"${d['shipping_cost']:.2f} {CURRENCY}")
+        ship_line = "Shipping: " + ("Free" if d["shipping_cost"] == 0 else f"{d['shipping_cost']:.2f} {CURRENCY}")
         lines.append(ship_line)
     if d.get("shipping_estimate"):
         eta_line = f"Estimated delivery: {d['shipping_estimate']}"
@@ -1059,7 +1070,7 @@ def get_shipping_estimate(item_id: str) -> str:
 
     lines = [f"Shipping to {COUNTRY} for item {item_id}:"]
     if d.get("shipping_cost") is not None:
-        lines.append("  Cost: " + ("Free" if d["shipping_cost"] == 0 else f"${d['shipping_cost']:.2f} {CURRENCY}"))
+        lines.append("  Cost: " + ("Free" if d["shipping_cost"] == 0 else f"{d['shipping_cost']:.2f} {CURRENCY}"))
     if d.get("shipping_estimate"):
         lines.append(f"  Estimated delivery: {d['shipping_estimate']}")
     if d.get("ship_from"):
