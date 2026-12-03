@@ -1,6 +1,6 @@
 # AliExpress MCP Server
 
-An MCP server that wraps AliExpress search and product detail scraping for a German shopper — prices in EUR, shipping to Munich, Germany (aliexpress.com, ship-to pinned via the `aep_usuc_f` cookie).
+An MCP server that wraps AliExpress search and product detail scraping for a German shopper — prices in EUR, shipping to Germany (country-level ship-to pinned via the `aep_usuc_f` cookie; set `ALIEXPRESS_CITY=Munich` to also send a city, unverified).
 
 Read-only by design: it searches, fetches product details, and checks shipping. It does **not** add to cart, check out, or pay.
 
@@ -64,7 +64,7 @@ Search still uses the simpler HTML path (embedded `window.runParams` JSON from t
      -- $PWD/.venv/bin/python $PWD/aliexpress_mcp_server.py
    ```
 
-   Optional env: `ALIEXPRESS_CITY` (default Munich), `ALIEXPRESS_PROVINCE` (default Bayern). Search works without a login; product details/cart need the saved session cookies.
+   Optional env: `ALIEXPRESS_CITY`, `ALIEXPRESS_PROVINCE` (default empty; untested whether AliExpress honors them). Search works without a login; product details/cart need the saved session cookies.
 
 6. Restart Claude Desktop (not needed for Claude Code).
 

@@ -31,8 +31,8 @@ CREDENTIALS_PATH = Path(
 
 COUNTRY = os.environ.get("ALIEXPRESS_COUNTRY", "DE")
 CURRENCY = os.environ.get("ALIEXPRESS_CURRENCY", "EUR")
-CITY = os.environ.get("ALIEXPRESS_CITY", "Munich")
-PROVINCE = os.environ.get("ALIEXPRESS_PROVINCE", "Bayern")
+CITY = os.environ.get("ALIEXPRESS_CITY", "")
+PROVINCE = os.environ.get("ALIEXPRESS_PROVINCE", "")
 ACCEPT_LANGUAGE = f"en-{COUNTRY},en;q=0.9"
 
 BASE_URL = "https://www.aliexpress.com"
@@ -260,6 +260,7 @@ ITEM_ID_RE = re.compile(r"/item/(\d+)\.html")
 
 def _to_float(num: str) -> Optional[float]:
     """Parse '1,234.56' (US) or '1.234,56' / '4,79' (EU) into a float."""
+    num = num.rstrip(".,")
     if re.search(r",\d{1,2}$", num):  # comma is the decimal separator
         num = num.replace(".", "").replace(",", ".")
     else:
