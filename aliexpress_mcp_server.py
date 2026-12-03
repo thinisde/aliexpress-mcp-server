@@ -651,6 +651,10 @@ mcp = FastMCP(
     # Only used with MCP_TRANSPORT=streamable-http (Docker); ignored for stdio.
     host=os.environ.get("MCP_HOST", "127.0.0.1"),
     port=int(os.environ.get("MCP_PORT", "8000")),
+    # Stateless + plain JSON (no SSE streams / session ids): survives proxies
+    # like Cloudflare Tunnel, which cut long-lived streams with a 502.
+    stateless_http=True,
+    json_response=True,
 )
 
 
