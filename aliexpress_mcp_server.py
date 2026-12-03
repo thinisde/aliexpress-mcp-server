@@ -705,7 +705,7 @@ def search_products(
             if p["price"] is not None:
                 line += f" — {p['price']:.2f} {CURRENCY}"
             if p["original_price"] is not None and p["original_price"] > (p["price"] or 0):
-                line += f" (was ${p['original_price']:.2f})"
+                line += f" (was {p['original_price']:.2f})"
             if p["discount_pct"]:
                 line += f" [-{p['discount_pct']}%]"
             if p["rating"]:
@@ -1004,7 +1004,7 @@ def get_product_details(item_id: str = "", url: str = "") -> str:
         else:
             line = f"Price: {d['price']:.2f} {CURRENCY}"
         if d.get("original_price") and d["original_price"] > d["price"]:
-            line += f" (was ${d['original_price']:.2f}"
+            line += f" (was {d['original_price']:.2f}"
             if d.get("discount_pct"):
                 line += f", -{d['discount_pct']}%"
             line += ")"
@@ -1042,7 +1042,7 @@ def get_product_details(item_id: str = "", url: str = "") -> str:
 def get_shipping_estimate(item_id: str) -> str:
     """
     Check shipping time and cost for a product to the configured country
-    (default: Canada/Vancouver, BC).
+    (default: Germany).
 
     Args:
         item_id: AliExpress item ID (e.g., "1005007655628250")
@@ -1338,7 +1338,7 @@ def view_cart() -> str:
         if it.get("price") is not None:
             line += f" — ${it['price']:.2f} {it.get('currency') or currency}"
         if it.get("original_price") and it["original_price"] > (it.get("price") or 0):
-            line += f" (was ${it['original_price']:.2f})"
+            line += f" (was {it['original_price']:.2f})"
         qty = it.get("quantity") or 1
         try:
             if int(qty) != 1:
