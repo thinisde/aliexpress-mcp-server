@@ -645,7 +645,13 @@ def parse_cart(html: str) -> dict:
 
 # ─── MCP Server ─────────────────────────────────────────────────────────────
 
-mcp = FastMCP("aliexpress", dependencies=["httpx", "beautifulsoup4"])
+mcp = FastMCP(
+    "aliexpress",
+    dependencies=["httpx", "beautifulsoup4"],
+    # Only used with MCP_TRANSPORT=streamable-http (Docker); ignored for stdio.
+    host=os.environ.get("MCP_HOST", "127.0.0.1"),
+    port=int(os.environ.get("MCP_PORT", "8000")),
+)
 
 
 @mcp.tool()
@@ -1376,4 +1382,6 @@ def view_cart() -> str:
 # ─── Main ───────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    mcp.run()
+    # stdio by default; the Docker image sets MCP_TRANSPORT=streamable-http
+    # (host/port come from MCP_HOST / MCP_PORT).
+    mcp.run(transport=os.environ.get("MCP_TRANSPORT", "stdio"))

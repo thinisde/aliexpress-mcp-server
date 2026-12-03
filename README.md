@@ -68,6 +68,15 @@ Search still uses the simpler HTML path (embedded `window.runParams` JSON from t
 
 6. Restart Claude Desktop (not needed for Claude Code).
 
+### Docker (localhost HTTP, like pcbparts-mcp)
+
+```bash
+docker compose up -d --build
+claude mcp add --transport http -s user aliexpress http://127.0.0.1:8081/mcp
+```
+
+Serves on `127.0.0.1:8081/mcp` only. `~/.mcp-credentials` is mounted read-only, so the Auth Bridge cookie file can be added later without rebuilding.
+
 ## Known limitations
 
 - **Low-volume / brand-new listings** sometimes return empty MTOP responses (endpoint returns `SUCCESS` but an empty data block). Likely a region/visibility gate. Search results still show the listing fine.

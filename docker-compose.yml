@@ -1,0 +1,30 @@
+# Localhost-only deployment (same pattern as pcbparts-mcp).
+#   Build + start: docker compose up -d --build
+#   MCP endpoint:  http://127.0.0.1:8081/mcp
+#   Claude Code:   claude mcp add --transport http -s user aliexpress http://127.0.0.1:8081/mcp
+# Session cookies are read from ~/.mcp-credentials (written by MCP Auth Bridge),
+# mounted read-only; the file may be added after the container is running.
+
+services:
+  aliexpress-mcp:
+    build: .
+    image: aliexpress-mcp:local
+    container_name: aliexpress-mcp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ${HOME}/.mcp-credentials:/credentials:ro
+    environment:
+      - ALIEXPRESS_COUNTRY=DE
+      - ALIEXPRESS_CURRENCY=EUR
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8081), 3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
