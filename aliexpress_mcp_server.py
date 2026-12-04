@@ -68,11 +68,13 @@ def get_client(require_auth: bool = False, referer: str = BASE_URL) -> httpx.Cli
             "log in, and click 'Save AliExpress' in the MCP Auth Bridge extension."
         )
 
-    # Pin ship-to country/currency, overriding whatever the browser session had.
-    cookies["aep_usuc_f"] = (
-        f"site=glo&province={quote(PROVINCE)}&city={quote(CITY)}"
-        f"&c_tp={CURRENCY}&region={COUNTRY}&b_locale=en_US"
-    )
+    # Pin ship-to country/currency unless the saved browser cookie already matches
+    # (that one also carries the real province/city ids).
+    if f"region={COUNTRY}" not in cookies.get("aep_usuc_f", ""):
+        cookies["aep_usuc_f"] = (
+            f"site=glo&province={quote(PROVINCE)}&city={quote(CITY)}"
+            f"&c_tp={CURRENCY}&region={COUNTRY}&b_locale=en_US"
+        )
     cookie_str = "; ".join(f"{k}={v}" for k, v in cookies.items())
 
     headers = {
@@ -741,7 +743,7 @@ def _fetch_pdp_mtop(item_id: str) -> Optional[dict]:
     payload = {
         "productId": item_id,
         "_currency": CURRENCY,
-        "_lang": "en_US",
+        "_lang": f"en_{COUNTRY}",  # the locale decides ship-to; en_US would ship-to US
         "country": COUNTRY,
         "channel": "",
         "sourceType": "pc",
